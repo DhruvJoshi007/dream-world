@@ -1,6 +1,6 @@
 # Dream World
 
-A gesture-controlled magic open-world game that runs in the browser. Walk a twilight island with a castle, a village, NPCs and a hilltop shrine, and cast spells with your hands through the webcam (hand tracking by MediaPipe, running locally in the browser) or with the keyboard.
+A gesture-controlled magic open-world game that runs in the browser. Protect the people of Lanternfold from monsters on the roads, in the Glimmer Caves and in the Hollow Crypt, casting spells with your hands through the webcam (hand tracking by MediaPipe, running locally in the browser) or with the keyboard.
 
 ## Play
 
@@ -11,6 +11,14 @@ Controls: `W A S D` walk, `Shift` run, `Space` jump, drag the mouse to look, scr
 - `F` switches to first person. You see two hands that copy your real hands from the webcam. In third person, the wizard's arms follow your hands.
 - `B` opens the spellbook.
 - `G` opens the Spell Forge, where you make your own spells (see below).
+
+## Quests and the world
+
+- **Quests** (top left): clear monsters from the roads, destroy the Crystal Golem in the Glimmer Caves, defeat the Bone Warden in the Hollow Crypt, and drive off raiders who attack the village every few minutes.
+- **Routes:** the King's Road joins the castle, the village and the shrine. The Miner's Trail leads to the caves, and the Hollow Way and the Pilgrim Path lead to the crypt. Signposts mark each turn, and the minimap (top right) shows roads, places, monsters and villagers.
+- **Caves and crypt:** walk into a glowing portal to go inside, and into the portal by the entrance to come back out.
+- **Villagers** walk, work and talk aloud when you come close (turn this off with **Voices on/off**). Guards fight monsters. Your spells can hurt villagers too: kill one and the guards hunt you for two minutes.
+- **Health:** monsters hurt you, and you heal when you stay out of a fight. If you fall, the villagers carry you back to the village.
 
 ## Magic circles and charging
 
