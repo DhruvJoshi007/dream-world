@@ -23,6 +23,9 @@ Controls: `W A S D` walk, `Shift` run, `Space` jump, `J` punch, drag the mouse t
 - **Caves and crypt:** walk into a glowing portal to go inside, and into the portal by the entrance to come back out.
 - **Villagers** walk, work and talk aloud when you come close (turn this off with **Voices on/off**). Guards fight monsters. Your spells can hurt villagers too: kill one and the guards hunt you for two minutes.
 - **Buildings break:** castle walls, towers, the keep and the village houses crack, tilt and collapse into rubble when your spells (or punches) hit them. They are rebuilt a few minutes later, once you are away.
+- **Levels and loot:** every monster gives XP. Each level adds 15 health and 6% spell power, and heals you fully. Monsters sometimes drop hearts (+25 health) and purple power crystals that overcharge your spells by 35% for 20 seconds. Walk close to pick them up. Your level and opened chests are saved in this browser.
+- **Treasure:** ten chests are hidden around the island. They sparkle gold when you are near and show as gold dots on the minimap. Open one by walking up to it for XP and loot.
+- **Sky Wyrm:** every few minutes a dragon flies in and circles you, spitting fireballs. Its health bar shows at the top. It also swoops low and lands to breathe fire, and it burns buildings and trees. Beat it for lots of XP and loot.
 - **Health:** monsters hurt you, and you heal when you stay out of a fight. If you fall, the villagers carry you back to the village.
 
 ## Magic circles and charging
