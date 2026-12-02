@@ -114,6 +114,10 @@ body { background: var(--night); color: var(--ink); font-family: var(--ui); over
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 @keyframes turn { from { opacity: 0; transform: perspective(1200px) rotateY(-14deg); transform-origin: left center; } to { opacity: 1; transform: none; } }
 #toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font-family: var(--display); font-style: italic; font-weight: 700; font-size: clamp(28px, 6vw, 54px); pointer-events: none; opacity: 0; transition: opacity 0.5s; text-shadow: 0 0 24px rgba(255,180,230,0.7); white-space: nowrap; }
+#sever { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#mvrow { display: flex; justify-content: space-between; align-items: center; margin-top: 5px; font-size: 12px; color: var(--muted); gap: 8px; }
+#mvrow b { color: var(--ink); font-weight: 600; }
+#mvrow .tbtn { padding: 4px 10px; font-size: 11.5px; }
 #flash { position: fixed; inset: 0; background: #eaf6ff; opacity: 0; pointer-events: none; }
 #start { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, rgba(40,24,80,0.35), rgba(12,8,30,0.82)); padding: 16px; }
 #start .card { max-width: 560px; text-align: center; padding: 30px 28px; }
@@ -162,6 +166,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 </style>
 
 <div id="world"></div>
+<canvas id="sever" hidden></canvas>
 <div id="flash"></div>
 <div id="top" class="panel"><h1>Dream World</h1><span id="hp" title="Your health"><span class="track"><i id="hpfill"></i></span><b id="hpnum">100</b></span><span id="score">Monsters slain <b id="sc">0</b></span><button id="viewBtn" class="tbtn">First person · F</button><button id="forgeBtn" class="tbtn">Spell Forge · G</button><button id="voiceBtn" class="tbtn" aria-pressed="true">Voices on</button></div>
 <div id="hurt"></div>
@@ -169,7 +174,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 <div id="mmwrap" class="panel"><canvas id="minimap" width="170" height="170"></canvas><div id="mmname">Lanternfold Isle</div></div>
 <div id="bubble" hidden><b></b><span></span></div>
 <div id="cross" hidden></div>
-<div id="help" class="panel"><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump<br>Drag to look · hold a spell key to charge, let go to cast<br><kbd>B</kbd> spellbook · <kbd>G</kbd> spell forge · <kbd>F</kbd> first person<br>Walk into a glowing portal to enter a cave or crypt</div>
+<div id="help" class="panel"><kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>J</kbd> punch<br>Drag to look · hold a spell key to charge, let go to cast<br><kbd>B</kbd> spellbook · <kbd>G</kbd> spell forge · <kbd>F</kbd> first person<br>Walk into a glowing portal to enter a cave or crypt</div>
 <div id="toast"></div>
 
 <div id="cam" class="panel">
@@ -179,6 +184,7 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
     <div id="camnote">Your camera feed appears here once you start with the webcam.</div>
   </div>
   <div id="gest"><span>Gesture: <b id="gname">none</b></span><span id="hold"><i id="holdbar"></i></span></div>
+  <div id="mvrow"><span>Moving: <b id="mvname">keys</b></span><button id="headBtn" class="tbtn" hidden aria-pressed="true">Head steer on</button></div>
 </div>
 
 <div id="bar" class="panel"><header><h2>Spells</h2><button id="openBook">Open spellbook · B</button></header><div id="tiles"></div></div>
@@ -254,15 +260,24 @@ const SPELLS = [
   { id: "blink", cat: "one", name: "Blink Step", gesture: "Two_Together", glyph: "🌀", gname: "Index and middle fingers up, pressed together", key: "t", cd: 2.5, color: "#7fe8ff", el: "Space",
     how: ["Raise one hand.", "Hold your index and middle fingers straight up and pressed together. Fold the other fingers.", "Hold to charge: the longer you hold, the farther you jump. Drop your hand to teleport."],
     desc: "Teleports you toward where you are aiming, through a pair of portals. A short hold hops about 10 steps; a full charge jumps about 40." },
+  { id: "domain", cat: "one", name: "Endless Void", gesture: "Fingers_Crossed", glyph: "🤞", gname: "Index and middle fingers crossed", key: "y", cd: 30, color: "#bfe6ff", el: "Void",
+    how: ["Raise one hand.", "Cross your middle finger over your index finger, both pointing up. Fold the other fingers.", "Hold it: the magic circle grows. Drop your hand to open the domain. A longer hold makes it bigger and last longer."],
+    desc: "Opens a domain of endless space around you. Every monster inside is frozen in place, flooded with starlight and slowly torn apart while you fight freely." },
   { id: "gale", cat: "motion", name: "Gale Crescent", gesture: "swipe", glyph: "💨", gname: "Fast sideways swipe", key: "0", cd: 1.2, color: "#a8ffe0", el: "Wind",
     how: ["Hold one hand up with the palm open.", "Swipe it fast to the left or right across the camera, like a sword slash."],
     desc: "Throws a spinning crescent of wind that slices through every monster in its path." },
+  { id: "sever", cat: "motion", name: "Horizon Sever", gesture: "slash", glyph: "🗡", gname: "Fast diagonal slash with one open hand", key: "u", cd: 6, color: "#ff3050", el: "Space",
+    how: ["Hold one open hand up to the camera.", "Slash it fast down and across, corner to corner, like cutting the air with a blade.", "The cut follows the angle of your slash. On the keyboard, press U for a random angle."],
+    desc: "Cuts a line through space itself. Everything along the cut is split in two: monsters, villagers, castle walls, houses, trees and even the ground." },
+  { id: "punch", cat: "motion", special: true, name: "Fist Strike", gesture: "punch", glyph: "👊", gname: "Make a fist and jab it toward the camera", key: "j", cd: 0.3, color: "#ffd27a", el: "Body",
+    how: ["Make a fist with either hand.", "Jab it straight at the camera, like a punch. Alternate hands for a combo.", "Holding a fist still still charges Earthen Spikes, so keep punches quick."],
+    desc: "A close-range punch that knocks monsters back. Quick punches in a row build a combo that hits harder. It even cracks walls, slowly. On the keyboard, press J." },
   { id: "beam", cat: "two", special: true, name: "Azure Surge", gesture: "two:beam", glyph: "🙌", gname: "Cup hands together, then push", key: "8", cd: 4, color: "#5fd0ff", el: "Spirit",
     how: ["Bring both hands together in front of you, palms facing, as if holding a ball.", "Hold them there. A blue orb charges at your hands, and a longer charge makes a bigger beam.", "Push both hands toward the camera, or pull them apart, to fire."],
     desc: "A huge blue energy beam that burns through everything in a straight line. On the keyboard, hold 8 to charge and let go to fire." },
-  { id: "void", cat: "two", special: true, name: "Void Collapse", gesture: "two:void", glyph: "👐", gname: "Spread hands wide, then clap", key: "9", cd: 8, color: "#b36bff", el: "Void",
-    how: ["Spread both hands far apart, near the edges of the camera view.", "Hold until a blue orb and a red orb appear beside you. The orbs follow your hands.", "Clap your hands together to fuse them."],
-    desc: "The two orbs fuse into a purple singularity that rolls forward, pulling monsters in, tearing a trench through the ground and uprooting trees." },
+  { id: "void", cat: "two", special: true, name: "Void Collapse", gesture: "two:void", glyph: "👐", gname: "Spread hands, clap, pinch, then flick", key: "9", cd: 8, color: "#b36bff", el: "Void",
+    how: ["Spread both hands far apart, near the edges of the camera view, until a blue orb and a red orb appear beside you.", "Clap your hands together. The orbs fuse into a purple singularity that waits in front of you.", "Pinch the fingertips of one hand against your thumb and hold it. A magic circle opens and the singularity grows: the longer you hold, the stronger it gets.", "Flick your fingers open to throw it."],
+    desc: "A purple singularity that rolls forward, pulling monsters in, tearing a trench through the ground and uprooting trees. On the keyboard, tap 9 to form it, then hold 9 to charge and let go to throw." },
   { id: "tempest", cat: "two", name: "Tempest Crown", gesture: "both:Pointing_Up", glyph: "☝️☝️", gname: "Both hands pointing up", key: "z", cd: 6, color: "#c9e6ff", el: "Storm",
     how: ["Raise both hands.", "Point both index fingers straight up.", "Hold for a moment."],
     desc: "Eight lightning bolts strike around you one after another, hunting the nearest monsters first." },
@@ -347,7 +362,8 @@ function tryFromBook(s) {
   closeBook();
   if (!started) begin(false);
   if (s.id === "beam") { if (beamChargeStart()) { beamState.charge = 1.2; beamRelease(); } }
-  else if (s.id === "void") keyVoid();
+  else if (s.id === "void") { keyVoid(); setTimeout(() => { if (voidState.phase === "held") { voidState.power = 0.6; voidThrow(); } }, 1500); }
+  else if (s.id === "punch") throwPunch(null);
   else castNow(s, 0.6);
 }
 $("openBook").addEventListener("click", () => openBook());
@@ -678,6 +694,68 @@ function sfx(kind) {
   }
 }
 
+// ---------- Buildings that crack, tilt and collapse, then get rebuilt ----------
+const structures = [];
+const rubbleG = new THREE.DodecahedronGeometry(1, 0); rubbleG.userData.shared = true;
+function addStructure(obj, o) {
+  const st = Object.assign({ obj, hp: 200, max: 200, state: "ok", hitAt: {}, wob: 0, t: 0, pos0: obj.position.clone(), rot0: obj.rotation.clone(), mats: null, rubble: null }, o);
+  st.max = st.hp; structures.push(st); return st;
+}
+function structDist(st, x, z) {
+  if (st.box) { const b = st.box, dx = Math.max(b.x0 - x, 0, x - b.x1), dz = Math.max(b.z0 - z, 0, z - b.z1); return Math.hypot(dx, dz); }
+  return Math.max(0, Math.hypot(x - st.x, z - st.z) - st.r);
+}
+function structCenter(st) { return st.box ? { x: (st.box.x0 + st.box.x1) / 2, z: (st.box.z0 + st.box.z1) / 2 } : { x: st.x, z: st.z }; }
+function hitStructure(st, dmg, kind) {
+  if (st.state === "down" || st.state === "falling") return;
+  const k = kind || "x"; if (st.hitAt[k] && time - st.hitAt[k] < 0.35) return; st.hitAt[k] = time;
+  if (!st.mats) { st.mats = []; st.obj.traverse(m => { if (m.isMesh && m.material && !m.material.isMeshBasicMaterial) { const c = m.material.clone(); st.mats.push({ m, orig: m.material, c, col: c.color.clone() }); m.material = c; } }); }
+  st.hp -= dmg; st.wob = 0.35;
+  const c = structCenter(st), gy = Math.max(H(c.x, c.z), 0);
+  emit(c.x + (Math.random() - 0.5) * 4, gy + 2 + Math.random() * 4, c.z + (Math.random() - 0.5) * 4, { count: 30, colors: [0xb0a6c8, 0x8a7a9a, 0x5a4a5a], speed: 7, life: 1.1, size: 1.3, grav: 14, vy: 5 });
+  const f = Math.max(0, st.hp / st.max);
+  for (const e of st.mats) e.c.color.copy(e.col).lerp(new THREE.Color(0x3a2a34), (1 - f) * 0.65);
+  if (f < 0.5 && st.state === "ok") { st.state = "cracked"; st.obj.rotation.z = st.rot0.z + (Math.random() - 0.5) * 0.08; st.obj.rotation.x = st.rot0.x + (Math.random() - 0.5) * 0.08; st.obj.position.y = st.pos0.y - 0.3; }
+  if (st.hp <= 0) collapse(st);
+}
+function collapse(st) {
+  st.state = "falling"; st.t = 0;
+  const i = colliders.indexOf(st.collider); if (i >= 0) colliders.splice(i, 1);
+  shake = Math.max(shake, 0.9); sfx("boom");
+  const c = structCenter(st); toast(st.name + " collapsed!", "#c9b8e6");
+  addFx((dt, fx) => {
+    const t = fx.t; st.obj.position.y = st.pos0.y - t * t * st.sink * 2.2; st.obj.rotation.z = st.rot0.z + t * st.tilt; st.obj.rotation.x = st.rot0.x + t * st.tilt * 0.5;
+    if (Math.random() < dt * 30) { const gy = Math.max(H(c.x, c.z), 0); emit(c.x + (Math.random() - 0.5) * st.size, gy + 1, c.z + (Math.random() - 0.5) * st.size, { count: 6, colors: [0xc9c0d8, 0x9a8aa8, 0x6a5a6a], speed: 4, life: 1.6, size: 2.6, grav: -0.5, spread: 1 }); }
+    if (t > 1.2) { st.obj.visible = false; st.state = "down"; st.t = 0; makeRubble(st); return false; }
+    return true;
+  });
+}
+function makeRubble(st) {
+  const g = new THREE.Group(), c = structCenter(st), gy = Math.max(H(c.x, c.z), 0), m = SM(0x8a7f9a);
+  const n = Math.round(6 + st.size * 1.2);
+  for (let k = 0; k < n; k++) { const r = new THREE.Mesh(rubbleG, m); const a = Math.random() * 6.283, d = Math.random() * st.size * 0.5; r.position.set(c.x + Math.cos(a) * d, gy + Math.random() * 0.8, c.z + Math.sin(a) * d); r.scale.setScalar(0.5 + Math.random() * 1.4); r.rotation.set(Math.random() * 3, Math.random() * 3, 0); r.castShadow = true; g.add(r); }
+  scene.add(g); st.rubble = g;
+}
+function rebuild(st) {
+  st.state = "ok"; st.hp = st.max; st.obj.visible = true; st.obj.position.copy(st.pos0); st.obj.rotation.copy(st.rot0);
+  if (st.mats) for (const e of st.mats) e.c.color.copy(e.col);
+  if (st.rubble) { removeMesh(st.rubble); st.rubble = null; }
+  if (st.collider && !colliders.includes(st.collider)) colliders.push(st.collider);
+}
+function updateStructures(dt) {
+  for (let i = structures.length - 1; i >= 0; i--) {
+    const st = structures[i];
+    if (st.temp && st.state === "down") { st.t += dt; if (st.t > 20) { if (st.rubble) removeMesh(st.rubble); removeMesh(st.obj); structures.splice(i, 1); } continue; }
+    if (st.wob > 0) { st.wob -= dt; if (st.state !== "falling") st.obj.position.x = st.pos0.x + Math.sin(time * 60) * st.wob * 0.25; }
+    if (st.state === "down" && !st.temp) { st.t += dt; const c = structCenter(st); if (st.t > 150 && Math.hypot(player.pos.x - c.x, player.pos.z - c.z) > 70) { rebuild(st); } }
+  }
+}
+// Any spell blast near a building damages it
+function damageStructures(p, r, kind, dmg) {
+  if (p.x > 1000) return;
+  for (const st of structures) if (structDist(st, p.x, p.z) < r) hitStructure(st, dmg ?? (DMG[kind] ?? 30) * PW * 1.2, kind);
+}
+
 // ---------- World: castle, village, shrine, road, villagers ----------
 const colliders = []; // { type: "box", x0, x1, z0, z1 } or { type: "circle", x, z, r }
 const worldAnim = { flags: [], smoke: [], blades: null, fountain: null, crystal: null, fire: null, birds: [], clouds: [], lanterns: [] };
@@ -702,15 +780,16 @@ function flag(color, x, y, z, parent) {
     [0, -half, half * 2, th], [-half, 0, th, half * 2], [half, 0, th, half * 2],
     [-(half + gate) / 2, half, half - gate, th], [(half + gate) / 2, half, half - gate, th],
   ];
-  const crenG = new THREE.BoxGeometry(1.1, 1.2, th + 0.3); const crenPos = [];
+  const crenG = new THREE.BoxGeometry(1.1, 1.2, th + 0.3), m4 = new THREE.Matrix4();
   for (const [x, z, w, d] of walls) {
-    box(w, wallH + 6, d, stone, x, wallH / 2 - 3, z, castle);
-    colliders.push({ type: "box", x0: C.x + x - w / 2 - 0.6, x1: C.x + x + w / 2 + 0.6, z0: C.z + z - d / 2 - 0.6, z1: C.z + z + d / 2 + 0.6 });
-    const len = Math.max(w, d), n = Math.floor(len / 2.2);
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; crenPos.push(w > d ? [x + t * w, wallH + 0.6, z, 0] : [x, wallH + 0.6, z + t * d, Math.PI / 2]); }
+    const wg = new THREE.Group(); wg.position.set(x, 0, z); castle.add(wg);
+    box(w, wallH + 6, d, stone, 0, wallH / 2 - 3, 0, wg);
+    const col = { type: "box", x0: C.x + x - w / 2 - 0.6, x1: C.x + x + w / 2 + 0.6, z0: C.z + z - d / 2 - 0.6, z1: C.z + z + d / 2 + 0.6 }; colliders.push(col);
+    const len = Math.max(w, d), n = Math.floor(len / 2.2), cren = new THREE.InstancedMesh(crenG, stoneDark, n);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; m4.makeRotationY(w > d ? 0 : Math.PI / 2); m4.setPosition(w > d ? t * w : 0, wallH + 0.6, w > d ? 0 : t * d); cren.setMatrixAt(i, m4); }
+    wg.add(cren);
+    addStructure(wg, { name: "A castle wall", box: { x0: col.x0 + 0.6, x1: col.x1 - 0.6, z0: col.z0 + 0.6, z1: col.z1 - 0.6 }, hp: 600, collider: col, sink: 4, tilt: 0.1, size: Math.min(len, 22) });
   }
-  const cren = new THREE.InstancedMesh(crenG, stoneDark, crenPos.length); const m4 = new THREE.Matrix4();
-  crenPos.forEach((p, i) => { m4.makeRotationY(p[3]); m4.setPosition(p[0], p[1], p[2]); cren.setMatrixAt(i, m4); }); castle.add(cren);
   const tower = (x, z, r, h, roof, withFlag) => {
     const t = new THREE.Group(); t.position.set(x, 0, z); castle.add(t);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, h + 6, 12), stone); body.position.y = h / 2 - 3; t.add(body);
@@ -718,7 +797,8 @@ function flag(color, x, y, z, parent) {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 1.35, r * 1.9, 12), roof); cap.position.y = h + 0.7 + r * 0.95; t.add(cap);
     for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4; const w = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.3), win); w.position.set(Math.sin(a) * (r + 0.02), h * (0.45 + k * 0.15), Math.cos(a) * (r + 0.02)); w.rotation.y = a; t.add(w); }
     if (withFlag) flag(withFlag, 0, h + r * 1.9 + 2.2, 0, t);
-    colliders.push({ type: "circle", x: C.x + x, z: C.z + z, r: r + 0.8 });
+    const col = { type: "circle", x: C.x + x, z: C.z + z, r: r + 0.8 }; colliders.push(col);
+    addStructure(t, { name: "A castle tower", x: C.x + x, z: C.z + z, r, hp: 450, collider: col, sink: h / 5, tilt: 0.35 * (x > 0 ? 1 : -1), size: r * 2.5 });
     return t;
   };
   for (const [x, z] of [[-half, -half], [half, -half], [-half, half], [half, half]]) tower(x, z, 4.4, 15, roofPink, 0xff9ecf);
@@ -734,7 +814,8 @@ function flag(color, x, y, z, parent) {
     const b = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 30, 10), stone); b.position.y = 12; tw.add(b);
     const cp = new THREE.Mesh(new THREE.ConeGeometry(3, 6, 10), roofBlue); cp.position.y = 30; tw.add(cp); flag(0x8fe3cf, 0, 35.5, 0, tw); }
   for (const sx of [-1, 1]) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 6), new THREE.MeshStandardMaterial({ color: 0x7a2f9a, emissive: 0x3a0a4a, side: THREE.DoubleSide })); ban.position.set(sx * 4.5, 11, 7.6); keep.add(ban); }
-  colliders.push({ type: "box", x0: C.x - 10, x1: C.x + 10, z0: C.z - 14.5, z1: C.z + 2.5 });
+  const keepCol = { type: "box", x0: C.x - 10, x1: C.x + 10, z0: C.z - 14.5, z1: C.z + 2.5 }; colliders.push(keepCol);
+  addStructure(keep, { name: "The castle keep", box: { x0: C.x - 9, x1: C.x + 9, z0: C.z - 13.5, z1: C.z + 1.5 }, hp: 900, collider: keepCol, sink: 7, tilt: 0.16, size: 16 });
   // Fountain in the courtyard
   const fnt = new THREE.Group(); fnt.position.set(0, 0, 14); castle.add(fnt);
   const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 1, 16, 1, true), stoneDark); basin.position.y = 0.5; fnt.add(basin);
@@ -766,8 +847,9 @@ const houses = [];
     const ch = box(0.8, 2.6, 0.8, SM(0x8a6a7a), w / 4, ht + 2.4, -d / 5, h);
     h.updateMatrixWorld(true); worldAnim.smoke.push(h.localToWorld(new THREE.Vector3(w / 4, ht + 3.8, -d / 5)));
     const R = Math.hypot(w, d) / 2 + 0.6;
-    colliders.push({ type: "circle", x, z, r: R * 0.85 });
+    const hc = { type: "circle", x, z, r: R * 0.85 }; colliders.push(hc);
     shadowAll(h); houses.push(h);
+    addStructure(h, { name: "A village house", x, z, r: R * 0.8, hp: 220, collider: hc, sink: 1.6, tilt: 0.3 * (i % 2 ? 1 : -1), size: R * 2 });
   }
   // Well
   const well = new THREE.Group(); well.position.set(V.x - 6, gy, V.z + 3); scene.add(well);
@@ -1304,6 +1386,8 @@ function animateWizard(dt, speed) {
   // Your real hands drive the arms when the camera can see them
   if (handPose.R) { rx = Math.max(-0.2, Math.min(2.9, (0.92 - handPose.R.y) * 3.4)); rz = Math.max(-0.35, Math.min(1.3, (handPose.R.x - 0.62) * 3.2)); }
   if (handPose.L) { lx = Math.max(-0.2, Math.min(2.9, (0.92 - handPose.L.y) * 3.4)); lz = -Math.max(-0.35, Math.min(1.3, (0.38 - handPose.L.x) * 3.2)); }
+  if (punchAnim.R > 0) { rx = 1.7; rz = 0.15; } if (punchAnim.L > 0) { lx = 1.7; lz = -0.15; }
+  punchAnim.R = Math.max(0, punchAnim.R - dt); punchAnim.L = Math.max(0, punchAnim.L - dt);
   WZ.armL.rotation.x += (lx - WZ.armL.rotation.x) * k; WZ.armL.rotation.z += (lz - WZ.armL.rotation.z) * k;
   WZ.armR.rotation.x += (rx - WZ.armR.rotation.x) * k; WZ.armR.rotation.z += (rz - WZ.armR.rotation.z) * k;
   WZ.head.rotation.y = Math.sin(time * 0.7) * 0.1; WZ.head.rotation.z = Math.sin(time * 0.5) * 0.04;
@@ -1340,12 +1424,13 @@ addEventListener("keydown", e => {
   if (e.code === "Space") { e.preventDefault(); if (player.grounded) { player.vy = 11; player.grounded = false; } }
   const s = SPELLS.find(s => s.key === key);
   if (s && !e.repeat) {
-    if (s.id === "beam") keyBeamStart(); else if (s.id === "void") keyVoid(); else chargeStart(s, "key", key);
+    if (s.id === "beam") keyBeamStart(); else if (s.id === "punch") throwPunch(null); else if (s.id === "void") voidKeyDown(); else chargeStart(s, "key", key);
   }
 });
 addEventListener("keyup", e => {
   keys[e.code] = false; const key = e.key.toLowerCase();
   if (key === "8") keyBeamRelease();
+  if (key === "9") voidKeyUp();
   if (charge.spell && charge.src === "key" && charge.key === key) chargeRelease();
 });
 let drag = null;
@@ -1370,11 +1455,14 @@ aimRing.rotation.x = -Math.PI / 2; scene.add(aimRing);
 
 function updatePlayer(dt) {
   if (playerState.dead) { wizard.position.copy(player.pos); return; }
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const r = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const clamp1 = v => Math.max(-1, Math.min(1, v));
+  const f = clamp1((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + gmove.f);
+  const r = clamp1((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + gmove.r);
+  camYaw += gmove.turn * dt * 1.7;
+  if (viewMode === "fp") fpPitch = Math.min(1.2, Math.max(-1.2, fpPitch + gmove.look * dt * 1.1));
   if (keys.KeyQ || keys.ArrowLeft) camYaw += dt * 1.8;
   if (keys.KeyE || keys.ArrowRight) camYaw -= dt * 1.8;
-  const sp = (keys.ShiftLeft || keys.ShiftRight ? 17 : 9) * (beamState.firing ? 0.25 : 1);
+  const sp = (keys.ShiftLeft || keys.ShiftRight || gmove.run ? 17 : 9) * (beamState.firing ? 0.25 : 1);
   const fw = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)), rt = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
   const mv = fw.multiplyScalar(f).add(rt.multiplyScalar(r));
   let curSpeed = 0;
@@ -1946,6 +2034,7 @@ function voidTick(dt) {
   voidState.t += dt; faceAim();
   const d = aimDir(), side = new THREE.Vector3(d.z, 0, -d.x);
   const c = player.pos.clone().add(new THREE.Vector3(0, 1.8, 0)).addScaledVector(d, 1.4);
+  if (voidState.phase === "held") { voidHeldTick(dt, c, d); return; }
   if (voidState.phase === "primed") voidState.spread += (voidState.spreadTarget - voidState.spread) * Math.min(1, dt * 10);
   const spread = voidState.phase === "merging" ? voidState.spread0 * Math.max(0, 1 - voidState.t / 0.45) : voidState.spread;
   const pb = c.clone().addScaledVector(side, -spread), pr = c.clone().addScaledVector(side, spread);
@@ -1958,8 +2047,9 @@ function voidTick(dt) {
   if (voidState.phase === "merging" && voidState.t >= 0.45) {
     scene.remove(voidState.blue, voidState.red); voidState.blue.geometry.dispose(); voidState.red.geometry.dispose();
     freeLight(voidState.lb); freeLight(voidState.lr);
-    voidState.phase = "idle"; fireVoid(c);
+    voidHold(c);
   }
+  if (voidState.phase === "held") voidHeldTick(dt, c, d);
   if (voidState.phase === "primed" && voidState.t > 8) voidCancel();
 }
 function voidCancel() {
@@ -1969,10 +2059,59 @@ function voidCancel() {
 function voidMerge() {
   if (voidState.phase !== "primed") return;
   voidState.phase = "merging"; voidState.t = 0; voidState.spread0 = voidState.spread;
-  startCooldown(byId.void); toast(byId.void.name, byId.void.color); highlight(byId.void);
+  toast("Purple", byId.void.color); highlight(byId.void); sfx("charge");
 }
-function fireVoid(origin) {
-  sfx("void"); flashV = 0.25; shake = Math.max(shake, 1.1);
+// The fused singularity waits in front of you. Pinch to charge it, flick to throw it.
+function voidHold(c) {
+  voidState.phase = "held"; voidState.t = 0; voidState.power = 0; voidState.charging = !!voidState.queued; voidState.src = voidState.queued ? "key" : null; voidState.queued = false;
+  const add = (col, o) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16), new THREE.MeshBasicMaterial({ color: 0x14001f })));
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 16), add(0xb36bff, 0.45)); g.add(halo);
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.04, 8, 48), add(0x6aa8ff, 1)), r2 = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.035, 8, 48), add(0xff4d6d, 1)); g.add(r1, r2);
+  g.position.copy(c); scene.add(g);
+  voidState.held = { g, halo, r1, r2, circle: makeCircle("#b36bff", 991), L: grabLight(0xb36bff) };
+  flashV = Math.max(flashV, 0.15); shake = Math.max(shake, 0.4);
+  setGestureLabel("Pinch to charge, flick to throw", 0);
+}
+function voidHeldTick(dt, c, d) {
+  const h = voidState.held; if (!h) return;
+  if (voidState.charging) voidState.power = Math.min(1, voidState.power + dt / 2.5);
+  const p = voidState.power, full = p >= 1, pulse = 1 + Math.sin(time * (8 + p * 20)) * (0.05 + p * 0.06);
+  const fp = viewMode === "fp", fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+  const at = fp ? camera.position.clone().addScaledVector(fwd, 3).add(new THREE.Vector3(0, -0.3, 0)) : c.clone().add(new THREE.Vector3(0, 0.4 + p * 0.8, 0));
+  h.g.position.copy(at); h.g.scale.setScalar((0.8 + p * 1.8) * pulse * (fp ? 0.7 : 1));
+  h.r1.rotation.x += dt * (3 + p * 9); h.r1.rotation.y += dt * 2; h.r2.rotation.z += dt * (4 + p * 10); h.r2.rotation.x -= dt * 2;
+  h.halo.material.color.set(full && Math.sin(time * 22) > 0 ? 0xffffff : 0xb36bff);
+  const look = fp ? fwd : d;
+  h.circle.position.copy(at).addScaledVector(look, 0.4); h.circle.lookAt(h.circle.position.clone().add(look)); h.circle.rotateZ(time * (1 + p * 5));
+  h.circle.scale.setScalar((2 + p * 4.5) * (fp ? 0.6 : 1)); h.circle.material.opacity = (voidState.charging ? 0.55 + 0.4 * p : 0.25) * (fp ? 0.6 : 1);
+  h.L.l.position.copy(at); h.L.l.intensity = 2 + p * 4;
+  const n = voidState.charging ? 3 + Math.floor(p * 6) : 1;
+  for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, b = Math.random() * 3.14, R = 2.5 + p * 4; const q = at.clone().add(new THREE.Vector3(Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)).multiplyScalar(R));
+    emit(q.x, q.y, q.z, { count: 1, colors: [0xb36bff, 0x4d8bff, 0xff3d5a], speed: 0.1, life: 0.4, size: 0.9 + p, vx: (at.x - q.x) * 2.5, vy: (at.y - q.y) * 2.5, vz: (at.z - q.z) * 2.5, drag: 0 }); }
+  if (voidState.charging) { shake = Math.max(shake, 0.08 + p * 0.25); if (voidState.src === "key") setGestureLabel(`Hollow Purple: ${full ? "full power, let go to throw" : "charging"}`, p); }
+  if (voidState.t > 25) voidThrow();
+}
+function voidThrow() {
+  if (voidState.phase !== "held") return;
+  const h = voidState.held, p = voidState.power || 0, from = h.g.position.clone();
+  removeMesh(h.g); scene.remove(h.circle); h.circle.material.dispose(); freeLight(h.L);
+  voidState.held = null; voidState.phase = "idle"; voidState.charging = false;
+  if (viewMode === "fp") from.copy(player.pos).add(new THREE.Vector3(0, 1.8, 0)).addScaledVector(aimDir(), 2);
+  startCooldown(byId.void); toast(byId.void.name + (p >= 0.999 ? " · full power" : ""), byId.void.color); highlight(byId.void); handsPulse(byId.void.color);
+  WZ.castT = 0.6; fireVoid(from, p);
+  setGestureLabel("none", 0);
+}
+function voidKeyDown() {
+  if (voidState.phase === "idle") { if (byId.void.cdLeft <= 0) keyVoid(); }
+  else if (voidState.phase === "held") { voidState.charging = true; voidState.src = "key"; }
+  else voidState.queued = true; // pressed again before the orbs finished fusing
+}
+function voidKeyUp() { voidState.queued = false; if (voidState.phase === "held" && voidState.src === "key" && voidState.charging) voidThrow(); }
+function fireVoid(origin, power = 0.4) {
+  sfx("void"); flashV = 0.2 + power * 0.25; shake = Math.max(shake, 0.8 + power * 0.8);
+  PW = 0.8 + power * 0.9;
   const d = aimDir();
   const add = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
   const core = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: 0x14001f }));
@@ -1983,7 +2122,7 @@ function fireVoid(origin) {
   const g = new THREE.Group(); g.add(core, halo, halo2, r1, r2); g.position.copy(origin); scene.add(g);
   const wave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), add(0xd7b6ff, 1)); wave.rotation.x = -Math.PI / 2;
   wave.position.set(origin.x, Math.max(H(origin.x, origin.z), 0) + 0.3, origin.z); scene.add(wave);
-  const L = grabLight(0xb36bff), L2 = grabLight(0xff3d9a), pos = origin.clone(), R = 5;
+  const L = grabLight(0xb36bff), L2 = grabLight(0xff3d9a), pos = origin.clone(), R = 3.6 + power * 4.5, life = 3.4 + power * 1.8;
   emit(origin.x, origin.y, origin.z, { count: 260, colors: [0xb36bff, 0x4d8bff, 0xff3d5a, 0xffffff], speed: 24, life: 1, size: 1.7 });
   addFx((dt, fx) => {
     const t = fx.t, grow = Math.min(1, t / 0.35);
@@ -2008,13 +2147,14 @@ function fireVoid(origin) {
     for (let k = 0; k < 8; k++) { const a = Math.random() * 6.283, rr = R * 2.6; emit(pos.x + Math.cos(a) * rr, pos.y + (Math.random() - 0.5) * 5, pos.z + Math.sin(a) * rr, { count: 1, colors: [0xb36bff, 0xd7b6ff], speed: 0.2, life: 0.45, size: 1.2, vx: -Math.cos(a) * 12, vz: -Math.sin(a) * 12, drag: 0 }); }
     if (Math.random() < dt * 25) emit(pos.x, gy + 0.5, pos.z, { count: 4, colors: [0x7a5a9a, 0x5cbf9f, 0x3b1d5e], speed: 6, life: 1.4, size: 1.8, grav: 22, vy: 12, spread: R * 2 });
     shake = Math.max(shake, 0.35);
-    if (t > 3.8 || (pos.x < 1000 && (Math.abs(pos.x) > SIZE * 0.47 || Math.abs(pos.z) > SIZE * 0.47)) || (pos.x > 1000 && isWall(interiorAt(pos.x, pos.z), pos.x, pos.z))) {
+    if (t > life || (pos.x < 1000 && (Math.abs(pos.x) > SIZE * 0.47 || Math.abs(pos.z) > SIZE * 0.47)) || (pos.x > 1000 && isWall(interiorAt(pos.x, pos.z), pos.x, pos.z))) {
       explode(pos.clone(), [0xb36bff, 0xff3d5a, 0x4d8bff], R * 3, "void", true);
       carveAt(pos.x, pos.z, R * 2.2, 5);
       removeMesh(g); removeMesh(wave); freeLight(L); freeLight(L2); return false;
     }
     return true;
   });
+  PW = 1;
 }
 function keyVoid() {
   if (!voidPrime()) return;
@@ -2408,8 +2548,8 @@ for (const n of npcs) { n.proxy = { isNPC: true, npc: n, pos: new THREE.Vector3(
 function isFoe(s) { return s.alive && (!s.isNPC || (s.npc.guard && playerState.wanted > 0)) && (s.isNPC || s.area === AREA); }
 
 const KILL_COL = { fire: [0xff8a3d, 0xffd27a], storm: [0xbfe6ff, 0xffffff], frost: [0xbfe9ff, 0xffffff], earth: [0xc9a27a, 0xff9ecf],
-  bloom: [0xff9ecf, 0xfff1a8, 0x8fe3cf], meteor: [0xff6a3a, 0xffd27a], beam: [0x5fd0ff, 0xffffff], void: [0xb36bff, 0xff4d6d, 0x4d8bff], gale: [0xa8ffe0, 0xffffff], aurora: [0x8fffc8, 0xff9ecf, 0xffffff] };
-const DMG = { fire: 34, storm: 46, frost: 30, earth: 38, bloom: 32, meteor: 44, beam: 24, void: 90, gale: 30, aurora: 16, spear: 14 };
+  bloom: [0xff9ecf, 0xfff1a8, 0x8fe3cf], meteor: [0xff6a3a, 0xffd27a], beam: [0x5fd0ff, 0xffffff], void: [0xb36bff, 0xff4d6d, 0x4d8bff], gale: [0xa8ffe0, 0xffffff], aurora: [0x8fffc8, 0xff9ecf, 0xffffff], sever: [0xffffff, 0xff3050, 0x14001f], punch: [0xffffff, 0xffd27a], domain: [0xffffff, 0xbfe6ff, 0x9a7aff] };
+const DMG = { fire: 34, storm: 46, frost: 30, earth: 38, bloom: 32, meteor: 44, beam: 24, void: 90, gale: 30, aurora: 16, spear: 14, sever: 300, punch: 30, domain: 34 };
 // A spell hits something: monsters lose health, villagers get hurt (and remember who did it)
 function killShade(s, kind) { killShadeBy(s, kind, (DMG[kind] ?? 30) * PW, true); }
 function killShadeBy(s, kind, dmg, byPlayer) {
@@ -2426,9 +2566,10 @@ function dieMonster(s, kind, byPlayer) {
   if (byPlayer !== false) { addScore(s.def.score); onMonsterKilled(s); }
   if (s.def.boss) { shake = 1.4; flashV = 0.5; sfx("boom"); }
 }
-function damage(p, r, kind) { r *= PW; let n = 0; for (const s of shades) if (s.alive && s.pos.distanceTo(p) < r + (s.def && s.def.r || 0)) { killShade(s, kind); n++; } if (n) sfx("pop"); return n; }
+function damage(p, r, kind) { r *= PW; damageStructures(p, r, kind); let n = 0; for (const s of shades) if (s.alive && s.pos.distanceTo(p) < r + (s.def && s.def.r || 0)) { killShade(s, kind); n++; } if (n) sfx("pop"); return n; }
 function damageSegment(a, b, r, kind) {
   r *= PW;
+  { const L = a.distanceTo(b), n = Math.max(1, Math.ceil(L / 6)); for (let i = 0; i <= n; i++) damageStructures(a.clone().lerp(b, i / n), r, kind); }
   const ab = b.clone().sub(a), L2 = ab.lengthSq() || 1; let n = 0;
   for (const s of shades) {
     if (!s.alive) continue;
@@ -2504,6 +2645,7 @@ function updateShades(dt, t) {
     }
     s.mesh.visible = true;
     const def = s.def;
+    if (s.frozenUntil > time) { s.flash = Math.max(0, s.flash - dt); continue; }
     s.retarget -= dt; if (s.retarget <= 0) { s.tgt = monsterTarget(s); s.retarget = 0.5; }
     let tx = null, tz = null, moving = false;
     if (s.tgt === "player" && !playerState.dead) { tx = player.pos.x; tz = player.pos.z; }
@@ -2652,6 +2794,301 @@ function drawMinimap() {
 }
 renderQuests(); updateHP();
 
+// Horizon Sever: one diagonal slash of the hand cuts a line through everything in view, and space itself splits along it
+const severCv = $("sever"), severCx = severCv.getContext("2d");
+let severFx = null;
+CAST.sever = (angle) => {
+  if (angle === undefined) angle = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.4);
+  const dir2 = new THREE.Vector2(Math.cos(angle), Math.sin(angle)); // on screen, y pointing down
+  camera.updateMatrixWorld();
+  const camPos = camera.position.clone(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  camera.getWorldDirection(fwd); right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1);
+  const w = right.clone().multiplyScalar(dir2.x).addScaledVector(up, -dir2.y).normalize();
+  const n = new THREE.Vector3().crossVectors(fwd, w).normalize();
+  const RANGE = 240, THICK = 3 * Math.max(1, PW), dmg = 300 * PW;
+  const onCut = (p, r = 0) => { const v = p.clone().sub(camPos), f = v.dot(fwd); return f > 2 && f < RANGE && Math.abs(v.dot(n)) < THICK + r && Math.abs(v.dot(w)) < 160; };
+  // creatures and villagers
+  for (const s of shades) {
+    if (!s.alive || (!s.isNPC && s.area !== AREA)) continue;
+    if (onCut(s.pos, s.def && s.def.r || 0.6)) {
+      emit(s.pos.x, s.pos.y, s.pos.z, { count: 50, colors: [0xffffff, 0xff3050, 0x14001f], speed: 10, life: 0.8, size: 1.4 });
+      killShadeBy(s, "sever", dmg, true);
+    }
+  }
+  // buildings
+  if (AREA === "over") for (const st of structures) {
+    if (st.state !== "ok" && st.state !== "cracked") continue;
+    const pts = st.box ? [[st.box.x0, st.box.z0], [st.box.x1, st.box.z1], [st.box.x0, st.box.z1], [st.box.x1, st.box.z0], [(st.box.x0 + st.box.x1) / 2, (st.box.z0 + st.box.z1) / 2]] : [[st.x, st.z]];
+    for (const [x, z] of pts) { let hit = false; for (const hy of [1, 4, 8, 14]) if (onCut(new THREE.Vector3(x, Math.max(H(x, z), 0) + hy, z), st.box ? 2 : st.r)) hit = true; if (hit) { st.hitAt = {}; hitStructure(st, st.max * 2, "sever"); break; } }
+  }
+  // the ground: find where the cut plane meets the terrain and split it open
+  const cuts = [];
+  if (Math.abs(w.y) > 0.12) for (let f = 4; f < RANGE; f += 2.2) {
+    const base = camPos.clone().addScaledVector(fwd, f); let k = 0;
+    for (let it = 0; it < 3; it++) { const q = base.clone().addScaledVector(w, k); k = (Math.max(H(q.x, q.z), AREA === "over" ? 0 : FLOOR_Y) - base.y) / w.y; }
+    if (Math.abs(k) > 150) continue;
+    const q = base.clone().addScaledVector(w, k); cuts.push(q);
+  }
+  // effects: everything appears at once, along the line
+  flashV = Math.max(flashV, 0.55); shake = Math.max(shake, 1.3); sfx("storm"); setTimeout(() => sfx("boom"), 120);
+  const v = player.pos.clone().add(new THREE.Vector3(0, 1.6, 0)).project(camera);
+  severFx = { t: -1, angle, cx: (v.x + 1) / 2 * innerWidth, cy: (1 - v.y) / 2 * innerHeight };
+  let i = 0;
+  addFx((dt, fx) => {
+    const target = Math.min(cuts.length, Math.ceil(fx.t / 0.25 * cuts.length));
+    for (; i < target; i++) {
+      const q = cuts[i];
+      if (AREA === "over") { carveAt(q.x, q.z, 1.8 * Math.min(1.4, PW), 3.5 * PW); fellTrees(q.x, q.z, 2.5); }
+      emit(q.x, q.y + 0.5, q.z, { count: 6, colors: [0xffffff, 0xff3050, 0x1a0a20], speed: 5, life: 1, size: 1.4, grav: 6, vy: 4 });
+    }
+    return fx.t < 0.3;
+  });
+};
+// Draw the split screen: capture the frame, slide the two halves apart along the cut, then let them settle
+function severOverlay(dt) {
+  if (!severFx) return;
+  const W = innerWidth, Hh = innerHeight;
+  if (severFx.t < 0) { severCv.width = W; severCv.height = Hh; severFx.img = document.createElement("canvas"); severFx.img.width = W; severFx.img.height = Hh; severFx.img.getContext("2d").drawImage(renderer.domElement, 0, 0, W, Hh); severFx.t = 0; severCv.hidden = false; }
+  severFx.t += dt;
+  const t = severFx.t, a = severFx.angle, dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
+  const off = (t < 0.12 ? t / 0.12 : Math.max(0, 1 - (t - 0.35) / 0.4)) * 26;
+  const x = severCx; x.clearRect(0, 0, W, Hh);
+  const L = Math.hypot(W, Hh) * 2, cx = severFx.cx, cy = severFx.cy;
+  for (const side of [1, -1]) {
+    x.save(); x.beginPath();
+    x.moveTo(cx - dx * L, cy - dy * L); x.lineTo(cx + dx * L, cy + dy * L); x.lineTo(cx + dx * L + nx * L * side, cy + dy * L + ny * L * side); x.lineTo(cx - dx * L + nx * L * side, cy - dy * L + ny * L * side); x.closePath(); x.clip();
+    x.drawImage(severFx.img, dx * off * side + nx * off * 0.25 * side, dy * off * side + ny * off * 0.25 * side);
+    x.restore();
+  }
+  x.globalAlpha = Math.max(0, 1 - t / 0.9);
+  x.strokeStyle = "#ffffff"; x.lineWidth = 3 + Math.max(0, 1 - t * 2) * 6; x.shadowColor = "#ff3050"; x.shadowBlur = 24;
+  x.beginPath(); x.moveTo(cx - dx * L, cy - dy * L); x.lineTo(cx + dx * L, cy + dy * L); x.stroke(); x.shadowBlur = 0; x.globalAlpha = 1;
+  severCv.style.opacity = t < 0.6 ? 1 : Math.max(0, 1 - (t - 0.6) / 0.3);
+  if (t > 0.9) { severFx = null; severCv.hidden = true; }
+}
+
+// ---------- Forge creations: castles, beasts, heroes and black holes ----------
+const allies = [];
+function tintAll(g, col) { g.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); if (m.material.emissive) { m.material.emissive.set(col); m.material.emissiveIntensity = 0.35; } } }); }
+function nearestFoe(p, range) { let best = null, bd = range; for (const s of shades) { if (!isFoe(s) || s.isNPC) continue; const d = Math.hypot(s.pos.x - p.x, s.pos.z - p.z); if (d < bd) { bd = d; best = s; } } return best; }
+function makeHero(col) {
+  const g = new THREE.Group(), suit = SM(col, { roughness: 0.4, metalness: 0.2, emissive: col, emissiveIntensity: 0.15 }), dark = SM(0x1a1430), skin = SM(0xf0c4a8, { flatShading: false }), gold = SM(0xffd27a, { metalness: 0.6, emissive: 0x6a4a10 });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 1.1, 10), suit); torso.position.y = 1.65; torso.scale.z = 0.7; g.add(torso);
+  const emb = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), gold); emb.position.set(0, 1.85, -0.32); emb.scale.z = 0.3; g.add(emb);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.05, 4, 16), gold); belt.rotation.x = Math.PI / 2; belt.position.y = 1.12; belt.scale.y = 0.72; g.add(belt);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10), skin); head.position.y = 2.45; g.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 8, 0, 6.283, 0, 1.3), dark); hair.position.y = 2.48; hair.rotation.x = 0.3; g.add(hair);
+  const mask = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.1), dark); mask.position.set(0, 2.5, -0.23); g.add(mask);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), glowMat(0xffffff)); e.position.set(sx * 0.1, 2.5, -0.29); g.add(e); }
+  const legs = [-1, 1].map(sx => { const p = new THREE.Group(); p.position.set(sx * 0.16, 1.1, 0); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.1, 1.05, 8), suit); l.position.y = -0.52; p.add(l); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.35, 8), gold); b.position.y = -0.95; p.add(b); g.add(p); return p; });
+  const arms = [-1, 1].map(sx => { const p = new THREE.Group(); p.position.set(sx * 0.5, 2.1, 0); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.9, 8), suit); a.position.y = -0.45; p.add(a); const f = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), gold); f.position.y = -0.95; p.add(f); g.add(p); return p; });
+  const capeG = new THREE.PlaneGeometry(1, 1.9, 2, 6); capeG.translate(0, -0.95, 0);
+  const cape = new THREE.Mesh(capeG, SM(0xc8304a, { side: THREE.DoubleSide, flatShading: false })); cape.position.set(0, 2.2, 0.3); g.add(cape);
+  shadowAll(g, true, false); return { g, legs, arms, cape };
+}
+function summonAlly(kind, c, col, sz, at) {
+  let built;
+  if (kind === "hero") built = makeHero(col);
+  else { const t = c.element === "Earth" ? "golem" : c.element === "Void" || c.element === "Ice" ? "spider" : "wolf"; built = MESH[t](0); tintAll(built.g, col); built.g.scale.setScalar((t === "golem" ? 0.55 : 1.7) * sz); built.type = t; }
+  scene.add(built.g);
+  const a = { kind, parts: built, g: built.g, pos: at.clone(), life: kind === "hero" ? 25 : 30, atk: 0, lunge: 0, col, sz, kindTag: "c_" + c.element, pal: ELEMENTS[c.element].pal, fly: kind === "hero", area: AREA };
+  allies.push(a);
+  emit(at.x, at.y + 1.5, at.z, { count: 140, colors: a.pal, speed: 12, life: 1, size: 1.6 }); flashLight(at.clone().add(new THREE.Vector3(0, 3, 0)), col, 6, 0.6);
+  toast(kind === "hero" ? "A hero answers your call!" : "Your beast rises!", c.color);
+  return a;
+}
+function updateAllies(dt) {
+  for (let i = allies.length - 1; i >= 0; i--) {
+    const a = allies[i]; a.life -= dt; a.atk = Math.max(0, a.atk - dt); a.lunge = Math.max(0, a.lunge - dt);
+    a.g.visible = a.area === AREA;
+    if (a.life <= 0 || a.area !== AREA) {
+      emit(a.pos.x, a.pos.y + 1.5, a.pos.z, { count: 90, colors: a.pal, speed: 9, life: 1, size: 1.4 });
+      removeMesh(a.g); allies.splice(i, 1); continue;
+    }
+    const foe = nearestFoe(a.pos, a.kind === "hero" ? 60 : 40);
+    let tx = player.pos.x + Math.cos(time * 0.5 + i) * 4, tz = player.pos.z + Math.sin(time * 0.5 + i) * 4, moving = false;
+    const reach = a.kind === "hero" ? 2.6 : 2.6 * a.sz + (a.parts.type === "golem" ? 1.5 : 0);
+    if (foe) { tx = foe.pos.x; tz = foe.pos.z; }
+    const dx = tx - a.pos.x, dz = tz - a.pos.z, d = Math.hypot(dx, dz), sp = a.kind === "hero" ? 22 : 9;
+    if (d > (foe ? reach * 0.8 : 2)) { const st = Math.min(d, sp * dt); a.pos.x += dx / d * st; a.pos.z += dz / d * st; moving = true; }
+    if (d > 0.01) { let r = Math.atan2(-dx, -dz) - a.g.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); a.g.rotation.y += r * Math.min(1, dt * 10); }
+    if (foe && d < reach && a.atk <= 0) {
+      a.atk = a.kind === "hero" ? 0.55 : 0.9; a.lunge = 0.3;
+      killShadeBy(foe, a.kindTag, (a.kind === "hero" ? 38 : 30) * a.sz, true);
+      emit(foe.pos.x, foe.pos.y, foe.pos.z, { count: 25, colors: a.pal, speed: 8, life: 0.5, size: 1.3 }); shake = Math.max(shake, 0.2);
+    }
+    if (!a.fly) collide(a.pos, 0.8);
+    const gy = Math.max(H(a.pos.x, a.pos.z), 0);
+    const ty = a.fly ? gy + (foe && d < 8 ? 1.2 : 4 + Math.sin(time * 2 + i) * 0.6) : gy;
+    a.pos.y += (ty - a.pos.y) * Math.min(1, dt * (a.fly ? 4 : 12));
+    a.g.position.copy(a.pos);
+    const P = a.parts, w = time * 10;
+    if (a.kind === "hero") {
+      const flying = moving && d > 6;
+      a.g.rotation.x = flying ? -1.2 : 0;
+      P.arms[1].rotation.x = flying ? 3 : (a.lunge > 0 ? 1.6 : 0.2); P.arms[0].rotation.x = flying ? 0.2 : (a.lunge > 0 ? -0.4 : 0.2);
+      P.legs.forEach((l, k) => l.rotation.x = flying ? 0.1 : Math.sin(w * 0.5 + k * Math.PI) * 0.15);
+      P.cape.rotation.x = 0.3 + (flying ? 1 : 0.2) + Math.sin(time * 9) * 0.1;
+      if (flying && Math.random() < dt * 40) emit(a.pos.x, a.pos.y + 1.5, a.pos.z, { count: 1, colors: a.pal, speed: 0.5, life: 0.6, size: 1.6 });
+    } else {
+      if (P.legs) P.legs.forEach((l, k) => l.rotation.x = moving ? Math.sin(w + (k % 2 ? Math.PI : 0)) * 0.6 : 0);
+      if (P.arms) P.arms.forEach((l, k) => l.rotation.x = a.lunge > 0 ? 2.2 : (moving ? Math.sin(w * 0.5 + k * Math.PI) * 0.4 : 0));
+      if (P.head && a.lunge > 0) P.head.rotation.x = -0.4; else if (P.head) P.head.rotation.x = 0;
+    }
+  }
+}
+function raiseFortress(c, col, sz) {
+  const at = groundAhead(14 + 4 * sz); if (AREA !== "over") { const I = INTERIORS[AREA]; if (isWall(I, at.x, at.z)) at.copy(player.pos).addScaledVector(aimDir(), 6); }
+  const g = new THREE.Group(); g.position.copy(at); scene.add(g);
+  const st = SM(new THREE.Color(col).lerp(new THREE.Color(0xc3b8e0), 0.6).getHex()), roof = SM(col, { emissive: col, emissiveIntensity: 0.2 });
+  const S = 0.8 + sz * 0.5;
+  box(7 * S, 5 * S, 7 * S, st, 0, 2.5 * S, 0, g);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(1.4 * S, 1.5 * S, 8 * S, 10), st); t.position.set(x * 3.6 * S, 4 * S, z * 3.6 * S); g.add(t); const r = new THREE.Mesh(new THREE.ConeGeometry(1.9 * S, 2.6 * S, 10), roof); r.position.set(x * 3.6 * S, 9.3 * S, z * 3.6 * S); g.add(r); }
+  const orb = new THREE.Mesh(new THREE.OctahedronGeometry(1 * S, 0), new THREE.MeshBasicMaterial({ color: col })); orb.position.y = 8 * S; g.add(orb);
+  shadowAll(g);
+  const collider = { type: "box", x0: at.x - 4.5 * S, x1: at.x + 4.5 * S, z0: at.z - 4.5 * S, z1: at.z + 4.5 * S };
+  colliders.push(collider); collide(player.pos, 0.6);
+  const sx = addStructure(g, { name: c.name, x: at.x, z: at.z, r: 5 * S, hp: 400, collider, sink: 4 * S, tilt: 0.25, size: 9 * S, temp: true });
+  g.position.y = at.y - 10 * S;
+  emit(at.x, at.y + 1, at.z, { count: 200, colors: [0xc9a27a, 0x9a7aa8, col], speed: 12, life: 1.2, size: 2, grav: 10, vy: 8 }); shake = Math.max(shake, 0.8); sfx("earth");
+  let shoot = 0;
+  addFx((dt, fx) => {
+    if (fx.t < 0.8) { g.position.y = at.y - 10 * S * (1 - fx.t / 0.8); sx.pos0.copy(g.position); return true; }
+    orb.rotation.y += dt * 2;
+    if (sx.state === "down") return false;
+    shoot -= dt;
+    if (shoot <= 0 && sx.state !== "falling") { const foe = nearestFoe(at, 34); if (foe) { shoot = 1.1; const from = at.clone().add(new THREE.Vector3(0, 8 * S, 0)); const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: col })); m.position.copy(from); scene.add(m);
+      addFx((dt2, f2) => { const v = foe.pos.clone().sub(m.position), L = v.length(); m.position.addScaledVector(v.normalize(), Math.min(L, 45 * dt2)); emit(m.position.x, m.position.y, m.position.z, { count: 2, colors: [col, 0xffffff], speed: 1, life: 0.3, size: 1 }); if (L < 1.5 || !foe.alive || f2.t > 2) { if (foe.alive) killShadeBy(foe, "c_" + c.element, 26 * sz, true); explode(m.position.clone(), [col, 0xffffff], 3, "c_" + c.element); removeMesh(m); return false; } return true; }); } }
+    if (fx.t > 60) { collapse(sx); return false; }
+    return true;
+  });
+}
+function openBlackHole(c, col, sz) {
+  const tgt = findTarget(60, 0.6), at = tgt ? tgt.pos.clone() : groundAhead(22); at.y = Math.max(H(at.x, at.z), 0) + 5;
+  const R = (2 + sz * 1.6) * PW, life = 4 + sz * 2;
+  const g = new THREE.Group(); g.position.copy(at); scene.add(g);
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: 0x000000 })));
+  const add = (cc, o) => new THREE.MeshBasicMaterial({ color: cc, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const lens = new THREE.Mesh(new THREE.SphereGeometry(1.35, 32, 20), add(col, 0.18)); g.add(lens);
+  const disk = new THREE.Mesh(new THREE.RingGeometry(1.4, 3.2, 64), add(0xffb060, 0.75)); disk.rotation.x = -Math.PI / 2 + 0.35; g.add(disk);
+  const disk2 = new THREE.Mesh(new THREE.RingGeometry(1.2, 2.2, 64), add(col, 0.6)); disk2.rotation.x = -Math.PI / 2 + 0.35; g.add(disk2);
+  const L = grabLight(col); sfx("void"); flashV = Math.max(flashV, 0.2);
+  addFx((dt, fx) => {
+    const t = fx.t, grow = Math.min(1, t / 0.5) * (t > life ? Math.max(0, 1 - (t - life) / 0.4) : 1);
+    g.scale.setScalar(R * grow); disk.rotation.z += dt * 4; disk2.rotation.z -= dt * 6; lens.scale.setScalar(1.35 + Math.sin(t * 20) * 0.05);
+    L.l.position.copy(at); L.l.intensity = 4 * grow;
+    for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283, rr = R * (3 + Math.random() * 3); emit(at.x + Math.cos(a) * rr, at.y + (Math.random() - 0.5) * R, at.z + Math.sin(a) * rr, { count: 1, colors: [0xffb060, col, 0xffffff], speed: 0.1, life: 0.5, size: 1.2, vx: -Math.cos(a) * rr * 2 - Math.sin(a) * 12, vz: -Math.sin(a) * rr * 2 + Math.cos(a) * 12, drag: 0 }); }
+    for (const s of shades) {
+      if (!s.alive || (!s.isNPC && s.area !== AREA)) continue;
+      const v = at.clone().sub(s.pos), dd = v.length();
+      if (dd < R * 10 && !s.isNPC) s.pos.addScaledVector(v.normalize(), Math.min(dd, (30 / Math.max(1, dd * 0.15)) * dt));
+      if (dd < R * 1.6) killShadeBy(s, "void", 45 * (0.6 + sz * 0.5), true);
+    }
+    if (AREA === "over" && t > 0.4) { fellTrees(at.x, at.z, R * 3); if (Math.random() < dt * 4) carveAt(at.x, at.z, R * 2, 0.6); damageStructures(at, R * 2.2, "void", 70 * (0.6 + sz * 0.5)); }
+    shake = Math.max(shake, 0.25);
+    if (t > life + 0.4) { removeMesh(g); freeLight(L); explode(at.clone(), [col, 0xffb060, 0xffffff], R * 4, "void", true); return false; }
+    return true;
+  });
+}
+// A storm cloud that drifts over the nearest monsters and strikes them with lightning
+function stormCloud(c, col, sz) {
+  const tgt = findTarget(60, 0.6), at = tgt ? tgt.pos.clone() : groundAhead(20), life = 8 + sz * 4, pal = ELEMENTS[c.element].pal;
+  const g = new THREE.Group(), cm = SM(0x4a4660, { emissive: col, emissiveIntensity: 0.12, transparent: true, opacity: 0.92 });
+  for (let k = 0; k < 9; k++) { const p = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6 + Math.random() * 1.6, 1), cm); p.position.set((Math.random() - 0.5) * 7 * sz, Math.random() * 1.5, (Math.random() - 0.5) * 5 * sz); g.add(p); }
+  g.position.set(at.x, Math.max(H(at.x, at.z), 0) + 16, at.z); g.scale.setScalar(0.01); scene.add(g); sfx("storm");
+  const lm = new THREE.LineBasicMaterial({ color: 0xffffff }), lm2 = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.7 }); let strike = 0.5, lines = [], lineT = 0;
+  addFx((dt, fx) => {
+    const t = fx.t, k = Math.min(1, t / 0.6) * (t > life ? Math.max(0, 1 - (t - life) / 0.5) : 1);
+    g.scale.setScalar(Math.max(0.01, k)); g.rotation.y += dt * 0.3;
+    const foe = nearestFoe(g.position, 18 + sz * 8);
+    if (foe) { const dx = foe.pos.x - g.position.x, dz = foe.pos.z - g.position.z, d = Math.hypot(dx, dz); if (d > 1) { g.position.x += dx / d * Math.min(d, 7 * dt); g.position.z += dz / d * Math.min(d, 7 * dt); } }
+    g.position.y += (Math.max(H(g.position.x, g.position.z), 0) + 16 - g.position.y) * Math.min(1, dt * 2);
+    lineT -= dt; if (lineT <= 0 && lines.length) { lines.forEach(l => { scene.remove(l); l.geometry.dispose(); }); lines = []; }
+    strike -= dt;
+    if (strike <= 0 && foe && t < life && Math.hypot(foe.pos.x - g.position.x, foe.pos.z - g.position.z) < 12 + sz * 4) {
+      strike = 0.9 - sz * 0.2; const a = g.position.clone(), b = foe.pos.clone();
+      for (const [m, j] of [[lm, 2.5], [lm2, 4]]) { const pts = []; for (let i = 0; i <= 12; i++) { const q = a.clone().lerp(b, i / 12), jj = j * Math.sin(Math.PI * i / 12); q.x += (Math.random() - 0.5) * jj; q.z += (Math.random() - 0.5) * jj; pts.push(q); } const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m); scene.add(l); lines.push(l); }
+      lineT = 0.12; flashLight(b.clone().add(new THREE.Vector3(0, 3, 0)), col, 6, 0.3); sfx("storm");
+      emit(b.x, b.y, b.z, { count: 40, colors: [0xffffff, col, ...pal], speed: 10, life: 0.5, size: 1.3 });
+      killShadeBy(foe, "storm", 36 * (0.6 + sz * 0.6), true);
+    }
+    if (Math.random() < dt * 20) { const p = g.position; emit(p.x + (Math.random() - 0.5) * 6, p.y - 1, p.z + (Math.random() - 0.5) * 6, { count: 1, colors: [0x9fd8ff, 0xffffff], speed: 0.2, life: 0.6, size: 0.8, vy: -18, drag: 0 }); }
+    if (t > life + 0.5) { lines.forEach(l => { scene.remove(l); l.geometry.dispose(); }); removeMesh(g); lm.dispose(); lm2.dispose(); return false; }
+    return true;
+  });
+}
+const CONJURE = {
+  pack: (c, col, sz) => { for (let k = 0; k < 3; k++) { const a = aimYaw() + (k - 1) * 0.7, p = player.pos.clone().add(new THREE.Vector3(-Math.sin(a) * 5, 0, -Math.cos(a) * 5)); p.y = Math.max(H(p.x, p.z), AREA === "over" ? 0 : FLOOR_Y); summonAlly("beast", c, col, sz * 0.6, p); } },
+  storm: (c, col, sz) => stormCloud(c, col, sz),
+  castle: (c, col, sz) => raiseFortress(c, col, sz),
+  beast: (c, col, sz) => summonAlly("beast", c, col, sz, groundAhead(5)),
+  hero: (c, col, sz) => { const a = summonAlly("hero", c, col, sz, player.pos.clone().add(new THREE.Vector3(0, 12, 0))); a.pos.y = player.pos.y + 14; },
+  blackhole: (c, col, sz) => openBlackHole(c, col, sz),
+};
+
+// ---------- Endless Void: cross two fingers to open a domain of endless space ----------
+// Everything inside the dome is frozen, overwhelmed by the void and slowly torn apart.
+const domainVS = `varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const domainFS = `uniform float t; uniform float a; varying vec3 vP;
+float h(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+void main() {
+  vec3 d = normalize(vP);
+  float stars = 0.0;
+  for (int i = 0; i < 3; i++) { float sc = 60.0 + float(i) * 70.0; vec3 c = floor(d * sc); float r = h(c + float(i) * 13.1); float tw = 0.6 + 0.4 * sin(t * (2.0 + r * 5.0) + r * 40.0); vec3 lc = fract(d * sc) - 0.5; stars += step(0.985, r) * smoothstep(0.42, 0.05, length(lc)) * tw * (1.0 - float(i) * 0.25); }
+  float ang = atan(d.z, d.x), rad = acos(clamp(d.y, -1.0, 1.0));
+  float swirl = sin(ang * 3.0 + rad * 8.0 - t * 0.6) * 0.5 + 0.5;
+  float band = exp(-pow((d.y - 0.15) * 3.2, 2.0));
+  vec3 neb = mix(vec3(0.02, 0.0, 0.06), vec3(0.25, 0.08, 0.5), swirl * band * 0.8) + vec3(0.05, 0.12, 0.35) * pow(swirl, 6.0) * band;
+  float ring = exp(-pow((rad - 1.2 - sin(t * 0.4) * 0.1) * 14.0, 2.0)) * 0.5;
+  vec3 col = neb + vec3(stars) + vec3(0.7, 0.85, 1.0) * ring;
+  gl_FragColor = vec4(col, a);
+}`;
+let domainOn = null;
+CAST.domain = () => {
+  if (domainOn) return;
+  const R = 26 + (PW - 0.6) * 22, life = 9 + (PW - 0.6) * 6, ctr = player.pos.clone(), area = AREA, pw = PW;
+  const mat = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, a: { value: 0 } }, vertexShader: domainVS, fragmentShader: domainFS, side: THREE.BackSide, transparent: true, depthWrite: false });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat); dome.position.copy(ctr); dome.renderOrder = -1; scene.add(dome);
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 8, 96), new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  edge.rotation.x = Math.PI / 2; edge.position.copy(ctr).add(new THREE.Vector3(0, 0.3, 0)); scene.add(edge);
+  const fog0 = scene.fog.color.clone(), dens0 = scene.fog.density, hemi0 = hemi.intensity, dark = new THREE.Color(0x05020e), L = grabLight(0x9a7aff);
+  domainOn = { ctr, R };
+  flashV = 1; shake = Math.max(shake, 1.2); sfx("void"); setTimeout(() => sfx("boom"), 200);
+  toast("Domain: Endless Void", "#bfe6ff");
+  emit(ctr.x, ctr.y + 1.5, ctr.z, { count: 300, colors: [0xffffff, 0xbfe6ff, 0x9a7aff, 0x14001f], speed: 26, life: 1.2, size: 1.8 });
+  let tick = 0;
+  addFx((dt, fx) => {
+    const t = fx.t, open = Math.min(1, t / 0.8), close = t > life ? Math.max(0, 1 - (t - life) / 0.8) : 1, k = open * close;
+    const r = R * (1 - Math.pow(1 - open, 3)) * (0.6 + 0.4 * close);
+    dome.scale.setScalar(Math.max(0.01, r)); mat.uniforms.t.value = t; mat.uniforms.a.value = 0.97 * k;
+    edge.scale.setScalar(Math.max(0.01, r)); edge.material.opacity = k * (0.6 + 0.4 * Math.sin(t * 8));
+    if (AREA === area) { scene.fog.color.lerpColors(fog0, dark, k); scene.fog.density = dens0 + (0.012 - dens0) * k * 0.5; hemi.intensity = hemi0 * (1 - 0.55 * k); }
+    L.l.position.copy(ctr).add(new THREE.Vector3(0, 6, 0)); L.l.intensity = 3 * k;
+    // Everyone caught inside freezes, flickers with starlight, and is slowly torn apart
+    tick -= dt; const hit = tick <= 0; if (hit) tick = 0.9;
+    for (const s of shades) {
+      if (!isFoe(s) || s.isNPC || s.pos.distanceTo(ctr) > r) continue;
+      s.frozenUntil = time + 0.25; s.flash = Math.max(s.flash, 0.05 + Math.random() * 0.1);
+      if (Math.random() < dt * 6) emit(s.pos.x, s.pos.y + 1, s.pos.z, { count: 3, colors: [0xffffff, 0xbfe6ff, 0x9a7aff], speed: 2, life: 0.6, size: 0.9, grav: -1 });
+      if (hit && t > 0.8 && t < life) { PW = pw; killShadeBy(s, "domain", 34 * pw, true); }
+    }
+    if (Math.random() < dt * 30) { const a = Math.random() * 6.283, rr = Math.random() * r; emit(ctr.x + Math.cos(a) * rr, ctr.y + Math.random() * r * 0.6, ctr.z + Math.sin(a) * rr, { count: 1, colors: [0xffffff, 0xbfe6ff], speed: 0.2, life: 1.2, size: 0.7, grav: -0.3 }); }
+    if (t > life + 0.8 || AREA !== area) {
+      if (AREA === area) { scene.fog.color.copy(fog0); scene.fog.density = dens0; hemi.intensity = hemi0; }
+      removeMesh(dome); removeMesh(edge); freeLight(L); domainOn = null; return false;
+    }
+    return true;
+  });
+};
+// Index and middle fingers up and crossed over each other
+function isCrossed(lm) {
+  const w = P(lm[0]), s = Math.max(20, handScale(lm)), d = i => { const p = P(lm[i]); return Math.hypot(p.x - w.x, p.y - w.y); };
+  const ext = (tip, pip) => d(tip) > d(pip) * 1.04;
+  if (!ext(8, 6) || !ext(12, 10) || ext(16, 14) || ext(20, 18)) return false;
+  const base = lm[5].x - lm[9].x, tips = lm[8].x - lm[12].x, t8 = P(lm[8]), t12 = P(lm[12]);
+  return Math.sign(base) !== Math.sign(tips) && Math.abs(tips * 640) > s * 0.05 && Math.hypot(t8.x - t12.x, t8.y - t12.y) < s * 0.6;
+}
+
 // ---------- Casting ----------
 function startCooldown(s) { s.cdLeft = s.cd; }
 function highlight(s) { s.row.classList.add("lit"); setTimeout(() => s.row.classList.remove("lit"), 500); }
@@ -2703,6 +3140,7 @@ function rigIdle(rig, dt, speed) {
   if (charge.spell || beamState.charging) { ax = 0.15 * sd; ay = -0.16; az = -0.9; tilt = -1.2; spread = 0.5; }
   if (WZ.castT > 0 || beamState.firing) { ax = 0.12 * sd; ay = -0.12; az = -1.05; tilt = -1.35; spread = 1; }
   if (voidState.phase === "primed") { ax = 0.5 * sd; ay = -0.12; az = -0.95; tilt = -1.2; spread = 0.8; }
+  if (punchAnim[sd > 0 ? "R" : "L"] > 0) { ax = 0.06 * sd; ay = -0.14; az = -1.3; tilt = -1.45; spread = 0; }
   const rot = new THREE.Euler(tilt, -0.25 * sd, 0.15 * sd);
   for (let i = 0; i < 21; i++) {
     const b = IDLE_R[i]; _v.set(b[0] * sd * (1 + spread * (i > 4 ? 0.25 : 0.1)), b[1], b[2] * (1 - spread * 0.6)).applyEuler(rot).multiplyScalar(HS);
@@ -2744,11 +3182,21 @@ function setView(mode) {
 const stable = { name: "None", count: 0 };
 const combo = { id: null, count: 0 };
 const two = { mode: "none", t: 0, lost: 0, startScale: 0, lastDist: 9, maxDist: 0 };
-let prevHX = null, prevHT = 0, lastHands = [];
+let prevHX = null, prevHY = 0, prevHT = 0, lastHands = [];
 function P(l) { return { x: l.x * 640, y: l.y * 480 }; }
 function handScale(lm) { const a = P(lm[0]), b = P(lm[9]); return Math.hypot(a.x - b.x, a.y - b.y); }
 function topGesture(r, i) { const g = r.gestures && r.gestures[i] && r.gestures[i][0]; return g && g.score > 0.5 ? g.categoryName : "None"; }
 // Index and middle fingers up and pressed together, ring and little finger folded: the teleport sign
+// Fingertips bunched against the thumb, like loading a flick
+function isPinch(lm) {
+  const s = Math.max(20, handScale(lm)), t = P(lm[4]), D = i => { const q = P(lm[i]); return Math.hypot(q.x - t.x, q.y - t.y); };
+  return D(8) < s * 0.42 && D(12) < s * 0.55;
+}
+// Index and middle fingers snapped open, away from the thumb
+function isFlickOpen(lm) {
+  const s = Math.max(20, handScale(lm)), w = P(lm[0]), t = P(lm[4]), d = i => { const q = P(lm[i]); return Math.hypot(q.x - w.x, q.y - w.y); }, D = i => { const q = P(lm[i]); return Math.hypot(q.x - t.x, q.y - t.y); };
+  return d(8) > d(6) * 1.08 && D(8) > s * 0.75 && D(12) > s * 0.7;
+}
 function isTwoTogether(lm) {
   const w = P(lm[0]), s = Math.max(20, handScale(lm)), d = (i) => { const p = P(lm[i]); return Math.hypot(p.x - w.x, p.y - w.y); };
   const ext = (tip, pip) => d(tip) > d(pip) * 1.12;
@@ -2757,6 +3205,7 @@ function isTwoTogether(lm) {
 }
 function gestureName(r, lm, i) {
   const c = matchCustom([lm]); if (c) return c.gesture;
+  if (isCrossed(lm)) return "Fingers_Crossed";
   if (isTwoTogether(lm)) return "Two_Together";
   const g = r.gestures && r.gestures[i] && r.gestures[i][0];
   return g && g.score > 0.55 ? g.categoryName : "None";
@@ -2772,7 +3221,7 @@ async function startCamera() {
   const opts = d => ({ baseOptions: { modelAssetPath: MODEL_URL, delegate: d }, runningMode: "VIDEO", numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
   try { recognizer = await vision.GestureRecognizer.createFromOptions(fs, opts("GPU")); }
   catch (e) { recognizer = await vision.GestureRecognizer.createFromOptions(fs, opts("CPU")); }
-  camNote("");
+  camNote(""); startFace(vision, fs);
 }
 function setGestureLabel(text, hold) { $("gname").textContent = text; $("holdbar").style.width = Math.round(Math.max(0, Math.min(1, hold)) * 100) + "%"; }
 function chargeLabel() { const p = chargePower(); setGestureLabel(`${charge.spell.name}: ${p >= 1 ? "full power, release!" : "charging"}`, p); }
@@ -2795,7 +3244,34 @@ function trackHands(now, dt) {
   for (const [key, h] of assign) { handPose[key] = { x: h.sx, y: h.lm[9].y, at: now }; rigFromTracking(rigs[key], h.lm, h.wl); rigs[key].trackedAt = now; }
   handSeen = hands.length > 0;
   if (handSeen) handX = 1 - (hands.length === 2 ? (hands[0][9].x + hands[1][9].x) / 2 : hands[0][9].x);
+  trackPump(assign, now, dt); trackFace(now);
   if (paused()) return;
+  // Punches: a quick fist jab. A fist held still keeps charging Earthen Spikes instead.
+  if (voidState.phase !== "held" && (!charge.spell || charge.src !== "key") && (two.mode === "none" || two.mode === "cool")) {
+    const before = lastPunch; detectPunches(assign, now);
+    if (lastPunch !== before && charge.spell) chargeCancel();
+  }
+  // Swinging both arms to walk shouldn't cast two-hand spells
+  if (gmove.pumping && two.mode === "none") {
+    if (charge.spell && charge.src !== "key") chargeCancel();
+    prevHX = null; stable.name = "None"; stable.count = 0; combo.id = null; combo.count = 0;
+    setGestureLabel(gmove.run ? "Arms swinging → running" : "Arms swinging → walking", 0); return;
+  }
+  if (punchRecent(now) && two.mode === "none" && hands.length === 2) { stable.name = "None"; stable.count = 0; combo.id = null; combo.count = 0; prevHX = null; return; }
+
+  // ----- Holding Hollow Purple: pinch to charge, flick to throw -----
+  if (voidState.phase === "held") {
+    let pinch = false, open = false;
+    for (const lm of hands) { if (isPinch(lm)) pinch = true; else if (isFlickOpen(lm)) open = true; }
+    if (pinch) { voidState.charging = true; voidState.src = "hand"; voidState.pinchAt = now; setGestureLabel(`Hollow Purple: ${voidState.power >= 1 ? "full power, flick!" : "charging"}`, voidState.power); }
+    else if (voidState.src === "hand" || !voidState.src) {
+      voidState.charging = false;
+      if (open && voidState.pinchAt && now - voidState.pinchAt < 400) { voidThrow(); two.mode = "cool"; two.t = 0; voidState.pinchAt = 0; }
+      else setGestureLabel("Pinch to charge, flick to throw", voidState.power);
+    }
+    stable.name = "None"; stable.count = 0; combo.id = null; combo.count = 0;
+    return;
+  }
 
   // ----- Two hands visible -----
   if (hands.length === 2) {
@@ -2875,18 +3351,137 @@ function trackHands(now, dt) {
   const name = gestureName(r, hands[0], 0);
   if (charge.spell && charge.src === "hand") {
     if (name === charge.spell.gesture) charge.miss = 0; else if (++charge.miss >= 4) chargeRelease();
-    if (charge.spell) { chargeLabel(); prevHX = handX; prevHT = now; return; }
+    if (charge.spell) { chargeLabel(); prevHX = handX; prevHY = hands[0][9].y; prevHT = now; return; }
+  }
+  // Fast slash down and across = Horizon Sever
+  if (prevHX !== null && now - prevHT < 160 && byId.sever.cdLeft <= 0 && !isFist(hands[0])) {
+    const ts = Math.max(0.001, (now - prevHT) / 1000), vx = (handX - prevHX) / ts, vy = (hands[0][9].y - prevHY) / ts;
+    if (Math.abs(vy) > 2.2 && Math.abs(vy) > 0.45 * Math.abs(vx) && Math.hypot(vx, vy) > 2.6) {
+      let ang = Math.atan2(vy * 480, vx * 640); if (ang > Math.PI / 2) ang -= Math.PI; else if (ang <= -Math.PI / 2) ang += Math.PI;
+      if (charge.spell) chargeCancel();
+      castNow(byId.sever, 0.6, ang); setGestureLabel("Slash → Horizon Sever", 1); stable.name = "None"; stable.count = 0;
+      prevHX = handX; prevHY = hands[0][9].y; prevHT = now; return;
+    }
   }
   // Fast sideways swipe = Gale Crescent
   if (!charge.spell && prevHX !== null && now - prevHT < 160) {
     const vx = (handX - prevHX) / Math.max(0.001, (now - prevHT) / 1000);
-    if (Math.abs(vx) > 2.4 && byId.gale.cdLeft <= 0) { castNow(byId.gale, 0.5, Math.sign(vx)); setGestureLabel("Swipe → Gale Crescent", 1); stable.name = "None"; stable.count = 0; prevHX = handX; prevHT = now; return; }
+    if (Math.abs(vx) > 2.4 && byId.gale.cdLeft <= 0) { castNow(byId.gale, 0.5, Math.sign(vx)); setGestureLabel("Swipe → Gale Crescent", 1); stable.name = "None"; stable.count = 0; prevHX = handX; prevHY = hands[0][9].y; prevHT = now; return; }
   }
-  prevHX = handX; prevHT = now;
+  prevHX = handX; prevHY = hands[0][9].y; prevHT = now;
   if (name === stable.name) stable.count++; else { stable.name = name; stable.count = 1; }
   const sp = SPELLS.find(s => s.gesture === name);
   if (!charge.spell) setGestureLabel(sp ? `${sp.gname} → ${sp.name}` : "Hand seen", sp ? stable.count / 4 : 0);
   if (sp && stable.count >= 4 && !charge.spell) chargeStart(sp, "hand");
+}
+
+// ---------- Moving with your head and hands, and punching ----------
+// Lean toward the camera to walk, lean back to step back, shift sideways to sidestep,
+// turn your head to turn the view (nod to look up and down in first person).
+// Swing both arms like a runner to walk; swing them while leaning in to run.
+const FACE_URL = "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite";
+let faceDet = null;
+const gmove = { on: true, f: 0, r: 0, run: false, turn: 0, look: 0, base: null, cal: [], seenAt: 0, pump: 0, pumping: false, wy: {}, label: "" };
+async function startFace(vision, fs) {
+  const o = d => ({ baseOptions: { modelAssetPath: FACE_URL, delegate: d }, runningMode: "VIDEO", minDetectionConfidence: 0.5 });
+  try { faceDet = await vision.FaceDetector.createFromOptions(fs, o("GPU")); }
+  catch (e) { try { faceDet = await vision.FaceDetector.createFromOptions(fs, o("CPU")); } catch (e2) { faceDet = null; } }
+  renderMoveUI();
+}
+function renderMoveUI() {
+  const b = $("headBtn"); if (!b) return;
+  b.hidden = !faceDet; b.textContent = gmove.on ? "Head steer on" : "Head steer off"; b.setAttribute("aria-pressed", gmove.on);
+  $("mvname").textContent = !faceDet ? "keys" : !gmove.on ? "keys only" : gmove.label || "still";
+}
+function moveStop() { gmove.f = 0; gmove.r = 0; gmove.run = false; gmove.turn = 0; gmove.look = 0; }
+$("headBtn").addEventListener("click", () => { gmove.on = !gmove.on; gmove.base = null; gmove.cal = []; moveStop(); renderMoveUI(); });
+// Arm swing: both wrists moving up and down quickly
+function trackPump(assign, now, dtv) {
+  let sum = 0, n = 0;
+  for (const [key, h] of assign) {
+    const y = h.lm[0].y, p = gmove.wy[key];
+    if (p && now - p.t < 200) { sum += Math.min(3, Math.abs(y - p.y) / Math.max(0.016, (now - p.t) / 1000)); n++; }
+    gmove.wy[key] = { y, t: now };
+  }
+  const v = n === 2 ? sum : 0;
+  gmove.pump += (v - gmove.pump) * Math.min(1, dtv * 5);
+  gmove.pumping = gmove.pump > 1.1;
+}
+function trackFace(now) {
+  if (!faceDet || !gmove.on) { gmove.pumping = false; return; }
+  let r; try { r = faceDet.detectForVideo(video, now); } catch (e) { return; }
+  const d = r.detections && r.detections[0], k = d && d.keypoints;
+  if (!k || k.length < 4) { if (now - gmove.seenAt > 400) { moveStop(); gmove.label = "no face seen"; } if (now - gmove.seenAt > 2500) { gmove.base = null; gmove.cal = []; } renderMoveUI(); return; }
+  gmove.seenAt = now;
+  const ex = (k[0].x + k[1].x) / 2, ey = (k[0].y + k[1].y) / 2, ed = Math.max(8, Math.hypot((k[0].x - k[1].x) * 640, (k[0].y - k[1].y) * 480));
+  const f = { yaw: (k[2].x - ex) * 640 / ed, pitch: (k[2].y - ey) * 480 / ed, size: ed, cx: ex * 640, cy: ey * 480 };
+  // Draw the face points in the camera box
+  octx.fillStyle = "#ffd27a"; for (const p of k.slice(0, 4)) { octx.beginPath(); octx.arc(p.x * ov.width, p.y * ov.height, 4, 0, 6.283); octx.fill(); }
+  if (!gmove.base) {
+    gmove.cal.push(f); gmove.label = "centering, hold still";
+    if (gmove.cal.length >= 12) { const avg = key => gmove.cal.reduce((a, c) => a + c[key], 0) / gmove.cal.length; gmove.base = { yaw: avg("yaw"), pitch: avg("pitch"), size: avg("size"), cx: avg("cx"), cy: avg("cy") }; gmove.cal = []; }
+    moveStop(); renderMoveUI(); return;
+  }
+  const B = gmove.base, dz = (v, d) => Math.abs(v) < d ? 0 : v - Math.sign(v) * d;
+  const yaw = f.yaw - B.yaw, pitch = f.pitch - B.pitch, lean = f.size / B.size, side = (f.cx - B.cx) / B.size;
+  // Turning your head to your left (nose toward the image's right) turns the view left
+  gmove.turn = Math.max(-1, Math.min(1, dz(yaw, 0.14) * 3.2));
+  gmove.look = Math.max(-1, Math.min(1, -dz(pitch, 0.12) * 3));
+  const leanF = lean > 1.12 ? 1 : lean < 0.88 ? -1 : 0;
+  gmove.f = leanF !== 0 ? leanF : gmove.pumping ? 1 : 0;
+  gmove.run = gmove.f > 0 && ((gmove.pumping && leanF > 0) || lean > 1.32);
+  // Stepping sideways: moving to your left moves the face toward the image's right
+  gmove.r = Math.abs(yaw) > 0.35 ? 0 : side > 0.9 ? -1 : side < -0.9 ? 1 : 0;
+  gmove.label = gmove.f > 0 ? (gmove.run ? "running" : "walking") : gmove.f < 0 ? "stepping back" : gmove.r ? (gmove.r < 0 ? "sidestep left" : "sidestep right") : gmove.turn ? (gmove.turn > 0 ? "turning left" : "turning right") : "still";
+  if (gmove.f !== 0 && gmove.r !== 0) gmove.label += gmove.r < 0 ? " + left" : " + right";
+  renderMoveUI();
+}
+// ---------- Melee: punch with your fist ----------
+const punchHist = { L: [], R: [] }, punchAt = { L: 0, R: 0 };
+let lastPunch = -1e9, punchCombo = 0, lastPunchT = -9;
+const punchAnim = { L: 0, R: 0 };
+function isFist(lm) {
+  const w = P(lm[0]), d = i => { const q = P(lm[i]); return Math.hypot(q.x - w.x, q.y - w.y); };
+  return [8, 12, 16, 20].filter(t => d(t) < d(t - 2) * 1.05).length >= 3;
+}
+// A fist that suddenly grows in the camera is moving toward it: that's a jab
+function detectPunches(assign, now) {
+  for (const key of ["L", "R"]) if (!assign.some(a => a[0] === key)) punchHist[key].length = 0;
+  for (const [key, h] of assign) {
+    const hist = punchHist[key], s = handScale(h.lm);
+    hist.push({ s, t: now }); while (hist.length && now - hist[0].t > 240) hist.shift();
+    if (!isFist(h.lm) || hist.length < 2) continue;
+    const old = hist.reduce((m, e) => e.s < m.s ? e : m, hist[0]);
+    if (now - old.t < 50 || s / old.s < 1.2 || now - punchAt[key] < 320) continue;
+    punchAt[key] = now; lastPunch = now; hist.length = 0;
+    throwPunch(key, Math.min(1.5, 0.7 + (s / old.s - 1.2) * 2.5));
+  }
+}
+function punchRecent(now) { return now - lastPunch < 700; }
+function throwPunch(side, str = 1) {
+  if (!started || playerState.dead || paused()) return;
+  punchCombo = time - lastPunchT < 1.1 ? Math.min(4, punchCombo + 1) : 0; lastPunchT = time;
+  punchAnim[side || (punchCombo % 2 ? "L" : "R")] = 0.28;
+  faceAim();
+  const d = aimDir(), reach = 4.4, dmg = (30 + punchCombo * 9) * str;
+  let hit = 0;
+  for (const s of shades) {
+    if (!s.alive || (!s.isNPC && s.area !== AREA)) continue;
+    const v = s.pos.clone().sub(player.pos); v.y = 0; const dist = v.length(), r = (s.def && s.def.r) || 0.6;
+    if (dist - r > reach || Math.abs(s.pos.y - player.pos.y) > 4) continue;
+    if (dist > 0.8 && v.dot(d) / dist < 0.3) continue;
+    killShadeBy(s, "punch", dmg, true); hit++;
+    if (!s.isNPC && s.alive && !s.def.boss && dist > 0.01) s.pos.addScaledVector(v.normalize(), 1.6 + punchCombo * 0.5);
+    emit(s.pos.x, s.pos.y + 0.6, s.pos.z, { count: 26, colors: [0xffffff, 0xffd27a, 0xff9ecf], speed: 8, life: 0.4, size: 1.2 });
+  }
+  const hp = player.pos.clone().add(new THREE.Vector3(0, 1.4, 0)).addScaledVector(d, 2.2);
+  damageStructures(hp, 3, "punch", 14 * str);
+  emit(hp.x, hp.y, hp.z, { count: hit ? 30 : 10, colors: [0xffffff, 0xffe6a8], speed: hit ? 8 : 3.5, life: 0.3, size: 1 });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 28), new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  ring.position.copy(hp); ring.lookAt(hp.clone().add(d)); scene.add(ring);
+  addFx((dt, fx) => { ring.scale.setScalar(1 + fx.t * 9); ring.material.opacity = Math.max(0, 0.85 - fx.t * 3.4); ring.position.addScaledVector(d, dt * 6); if (fx.t > 0.25) { removeMesh(ring); return false; } return true; });
+  sfx(hit ? "earth" : "pop"); shake = Math.max(shake, hit ? 0.3 + punchCombo * 0.06 : 0.1);
+  setGestureLabel(punchCombo ? `Punch combo ×${punchCombo + 1}` : "Punch!", 1);
 }
 
 // ---------- Spell Forge: your own spells and gestures ----------
@@ -2907,8 +3502,14 @@ const FORMS = {
   rain: { name: "Rain", desc: "a volley falling from the sky ahead" },
   wall: { name: "Wall", desc: "a line of crystal pillars rising toward your aim" },
   orbit: { name: "Orbit", desc: "glowing orbs that circle you, then fly at the nearest monsters" },
+  castle: { name: "Castle", desc: "a fortress that rises out of the ground and shoots at monsters for a minute", cd: 20 },
+  beast: { name: "Beast", desc: "a monster ally that hunts for you (earth makes a golem, ice or void a spider, anything else a wolf)", cd: 12 },
+  pack: { name: "Pack", desc: "three smaller beasts that fight at your side", cd: 15 },
+  hero: { name: "Hero", desc: "a caped hero who flies down from the sky and fights beside you", cd: 18 },
+  blackhole: { name: "Black hole", desc: "a black hole that swallows monsters, trees and buildings", cd: 14 },
+  storm: { name: "Storm cloud", desc: "a thundercloud that chases monsters and strikes them with lightning", cd: 14 },
 };
-const FREE_KEYS = ["h", "j", "k", "l", "u", "i", "o", "p", "y", "n", "m"];
+const FREE_KEYS = ["h", "k", "l", "i", "o", "p", "n", "m"];
 let customSpells = [];
 try { customSpells = JSON.parse(localStorage.getItem("dw-custom-spells") || "[]"); } catch (e) { customSpells = []; }
 function saveCustom() { try { localStorage.setItem("dw-custom-spells", JSON.stringify(customSpells)); } catch (e) {} }
@@ -2933,9 +3534,11 @@ function matchCustom(hs) {
   return best && bd < lim ? byId[best.id] : null;
 }
 function registerCustom(c) {
+  if (!FORMS[c.form] || !ELEMENTS[c.element]) return;
+  if (SPELLS.some(s => s.key === c.key)) { const used = new Set(SPELLS.map(s => s.key)), k = FREE_KEYS.find(k => !used.has(k)); if (!k) return; c.key = k; saveCustom(); }
   const E = ELEMENTS[c.element], F = FORMS[c.form];
   const s = { id: c.id, cat: "custom", custom: true, name: c.name, gesture: c.tpl ? "custom:" + c.id : "none", glyph: E.glyph, key: c.key,
-    gname: c.tpl ? (c.tpl.hands === 2 ? "Your recorded two-hand gesture" : "Your recorded gesture") : "Keyboard only", cd: +(1.5 + c.size * 2.5).toFixed(1), color: c.color, el: c.element,
+    gname: c.tpl ? (c.tpl.hands === 2 ? "Your recorded two-hand gesture" : "Your recorded gesture") : "Keyboard only", cd: F.cd ? +(F.cd * (0.7 + c.size * 0.3)).toFixed(1) : +(1.5 + c.size * 2.5).toFixed(1), color: c.color, el: c.element,
     how: c.tpl ? ["Make the gesture you recorded in the Spell Forge.", "Hold it: the magic circle grows and the spell powers up.", "Drop your hand or change pose to release."] : ["Hold its key to charge, then let go to cast.", "Record a gesture for it in the Spell Forge (G) to cast it by hand."],
     desc: `Your own spell: ${F.desc}, made of ${c.element.toLowerCase()} magic.`, cdLeft: 0 };
   SPELLS.push(s); byId[s.id] = s; addTile(s);
@@ -2949,6 +3552,7 @@ function unregisterCustom(id) {
 function castCustom(c) {
   const E = ELEMENTS[c.element], pal = E.pal, col = new THREE.Color(c.color).getHex(), sz = c.size, kind = "c_" + c.element, d = aimDir();
   sfx(E.sfx);
+  if (CONJURE[c.form]) return CONJURE[c.form](c, col, sz);
   if (c.form === "bolt") {
     let dir = d.clone(); const tgt = findTarget(60, 0.45), o = handPoint(); if (tgt) dir = tgt.pos.clone().sub(o).normalize();
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5 * sz * PW, 1), new THREE.MeshBasicMaterial({ color: col })); m.position.copy(o); scene.add(m);
@@ -3063,7 +3667,7 @@ $("forgeBtn").addEventListener("click", () => forge.open ? closeForge() : openFo
 customSpells.forEach(registerCustom);
 $("viewBtn").addEventListener("click", () => { if (started) setView(viewMode === "fp" ? "tp" : "fp"); });
 // Buttons give focus back to the game, so Space and the letter keys never press them by accident
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#top button, #bar button"); if (b) b.blur(); });
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#top button, #bar button, #cam button"); if (b) b.blur(); });
 $("voiceBtn").addEventListener("click", () => { voicesOn = !voicesOn; if (!voicesOn) hush(); $("voiceBtn").textContent = voicesOn ? "Voices on" : "Voices off"; $("voiceBtn").setAttribute("aria-pressed", voicesOn); });
 
 // ---------- Start ----------
@@ -3103,10 +3707,10 @@ function frame(now) {
   if (paused()) { if (started) trackHands(now, dt); recordTick(dt); updateHands(dt, 0, now); renderFrame(); return; }
   if (started) { updatePlayer(dt); trackHands(now, dt); }
   else { camYaw += dt * 0.06; wizard.position.copy(player.pos); animateWizard(dt, 0); }
-  chargeTick(dt); updateWorld(dt); updateHands(dt, (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD) ? 9 : 0, now);
+  chargeTick(dt); updateWorld(dt); updateHands(dt, (keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || gmove.f || gmove.r) ? 9 : 0, now);
   waterNormal.offset.set(time * 0.01, time * 0.006);
   beamChargeTick(dt); voidTick(dt);
-  updateShades(dt, time); updateRaid(dt); updatePortals(dt); updatePlayerState(dt);
+  updateShades(dt, time); updateRaid(dt); updatePortals(dt); updatePlayerState(dt); updateStructures(dt); updateAllies(dt);
   if (uiTick % 4 === 0) drawMinimap();
   for (let i = effects.length - 1; i >= 0; i--) { const fx = effects[i]; fx.t += dt; PW = fx.pw; let keep = false; try { keep = fx.fn(dt, fx); } finally { PW = 1; } if (!keep) effects.splice(i, 1); }
   updateParticles(dt);
@@ -3119,7 +3723,7 @@ function frame(now) {
   if (++uiTick % 3 === 0) for (const s of SPELLS) s.row.style.setProperty("--cd", s.cdLeft > 0 ? (s.cdLeft / s.cd).toFixed(3) : 0);
   if (flashV > 0) { flashV = Math.max(0, flashV - dt * 2.5); $("flash").style.opacity = flashV; }
   updateCamera(dt);
-  renderFrame();
+  renderFrame(); severOverlay(dt);
 }
 requestAnimationFrame(frame);
 })();
